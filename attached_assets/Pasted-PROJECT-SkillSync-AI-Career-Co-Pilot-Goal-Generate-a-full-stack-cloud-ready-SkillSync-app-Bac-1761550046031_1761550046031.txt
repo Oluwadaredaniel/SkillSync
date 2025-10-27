@@ -1,0 +1,282 @@
+PROJECT: SkillSync — AI Career Co-Pilot
+
+Goal: Generate a full-stack, cloud-ready SkillSync app. Back end in Node.js + Express. Front end in React (Next.js allowed). Use Tailwind. No mock data files — code must be built for realtime, persistent data (DB connection through environment variables). Include auth (email/password + Google OAuth). Add onboarding flow, dashboard, skill analysis form, file upload (resume), live updates (WebSocket/SSE), charts, and ready-to-deploy Docker + Cloud Run configs. Mark TODOs where AI integrations (Gemini, Gemma, Veo, Imagen, Firestore, BigQuery) will be added later.
+
+RULES / IMPORTANT
+
+Do not include static mock JSON files as final data. Use a persistent DB layer whose connection is read from .env (DATABASE_URL). If SQLite fallback is used, still use process.env.DATABASE_URL.
+
+All secrets/config must be via .env. Create .env.example with variable names (no secrets).
+
+Keep code modular: /backend and /frontend.
+
+Provide Dockerfile for both backend and frontend (cloud-ready). Provide cloudbuild.yaml or deploy.sh for Cloud Run.
+
+Include basic tests (unit for an API route, and a simple frontend snapshot).
+
+Keep code clean, with comments and TODO markers for AI / cloud integrations.
+
+Use ES modules in backend.
+
+BACKEND (Node.js + Express) — deliverables
+
+Create /backend with the following:
+
+server.js — Express app, helmet, cors, bodyParser, dotenv load.
+
+/routes — auth.js, users.js, skills.js, ai.js, updates.js.
+
+/controllers — controllers for each route; clean separation of request handling and services.
+
+/services — dbService.js (DB abstraction, use knex or prisma pattern), authService.js, skillService.js, aiService.js (placeholders).
+
+/models — user, skill, learning_path schemas (for Prisma or simple ORM).
+
+/middleware — authJwt.js, input validation middleware, error handler.
+
+DB: implement using Prisma (recommended) or knex. Schema must include User, Skill, LearningPath, Resume, AgentLog. Use DATABASE_URL env. Provide prisma/schema.prisma or migration files.
+
+Auth:
+
+JWT (access + refresh). Store refresh tokens in DB.
+
+Google OAuth via passport-google-oauth20 (callback endpoints).
+
+Endpoints:
+
+POST /auth/register — register (name, email, password)
+
+POST /auth/login — login, returns { accessToken, refreshToken }
+
+POST /auth/refresh — refresh access token
+
+GET /auth/google & GET /auth/google/callback
+
+GET /auth/me — returns authenticated user
+
+Realtime:
+
+Provide a simple WebSocket server (socket.io or ws) or SSE endpoint GET /updates/stream for dashboard updates. Emit example events (structured) triggered by backend actions (e.g., skill update).
+
+API contracts (exact JSON responses) — include in README and as JSDoc on controllers:
+
+Example POST /api/skills/analyze accepts { text: string, source?: "resume"|"manual" } and returns { skills: [{ name, confidence, category }], clusters: [...], timestamp }
+
+GET /api/data/dashboard returns { userId, skillsCount, learningPath, recommendations: [...], lastUpdated }
+
+File upload:
+
+POST /api/users/:id/resume — accepts multipart/form-data, stores file to local /uploads and returns { fileUrl }. (TODO: replace with Cloud Storage later).
+
+Logging & Error Handling:
+
+Use winston or simple logger, and global error handler.
+
+Tests:
+
+Basic Jest test for /auth/register route.
+
+Docker:
+
+Dockerfile with production build, expose port 8080.
+
+.env.example keys (populate):
+
+PORT=8080
+DATABASE_URL=postgresql://user:pass@host:5432/skillsync
+JWT_SECRET=your_jwt_secret
+JWT_REFRESH_SECRET=your_refresh_secret
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+COOKIE_SECRET=
+STORAGE_PROVIDER=local|gcs
+FILE_UPLOAD_PATH=./uploads
+
+
+Add inline comments marking TODOs for integrating AI Studio, Gemma, Veo, Imagen, Pub/Sub, Firestore/BigQuery.
+
+FRONTEND (React / Next.js with Tailwind) — deliverables
+
+Create /frontend with pages, components, hooks, and styling:
+
+General
+
+Next.js preferred but plain React accepted.
+
+Tailwind CSS config, dark + light mode toggle, Inter font.
+
+Global layout with top nav: logo, search, theme toggle, sign-in button, profile menu.
+
+Responsive design (mobile-first).
+
+Accessibility: semantic HTML, ARIA roles on interactive components.
+
+Pages
+
+/ Landing — hero, value props, CTA “Get Started”, animated background SVG (neural/net + globe).
+
+/auth — login & register tabs, Google Sign-In button (calls backend /auth/google).
+
+/onboarding — multi-step form:
+
+Step 1: Basic info (role, experience years)
+
+Step 2: Top skills (tags input, skill levels)
+
+Step 3: Career goal (desired role & timeline)
+
+Step 4: Learning preferences (video, articles, bootcamps)
+
+Summary + submit (sends to /users/update)
+
+/dashboard — user-specific:
+
+Skill bubble chart (interactive)
+
+Learning path timeline
+
+Recommendations feed (cards)
+
+Live activity stream (updates from WebSocket)
+
+Action cards: “Analyze Resume”, “Generate Roadmap”, “Request Coach”
+
+/explore — trending skills heatmap & search
+
+/profile — edit profile, upload avatar, manage connected accounts
+
+/admin (optional) — view agent logs and system events for demo
+
+Components
+
+AuthForm, OnboardingWizard, SkillCard, SkillChart, LearningPath, RecommendationCard, RealtimeFeed, FileUploader, Avatar, Header, Footer, Toast.
+
+Use React Context for auth + user state. Use SWR or React Query for data fetching & caching.
+
+Use Recharts or Chart.js for graphs (no explicit color settings required unless requested later).
+
+Include animated counters and framer-motion animations for transitions.
+
+Icon assets: use Lucide / Heroicons + custom SVGs for Brain, Rocket, Gear, Chart, Globe. Provide SVG files in /frontend/assets/icons.
+
+Frontend behavior details
+
+On sign-in, call backend /auth/login then store accessToken in httpOnly cookie (if backend sets it) or memory; then redirect to /onboarding if new user, else /dashboard.
+
+Onboarding saves progress step-by-step to backend (/users/update) and emits a WebSocket event to update dashboards in realtime.
+
+Resume upload triggers POST /users/:id/resume. After upload show loader and then the “Analyze” CTA which calls /skills/analyze.
+
+Dashboard subscribes to updates/stream for live recommendations and agent messages.
+
+All forms have client-side validation (zod or yup preferred).
+
+Copy & Content
+
+Provide clear microcopy examples:
+
+Hero: “Sync your skills with the future.”
+
+CTA: “Start Your Journey”
+
+Onboarding step: “What’s your career goal in 6 months?”
+
+Empty state: “No skills yet — add your top 3 skills to start.”
+
+Testing
+
+Add one simple React Testing Library test for the OnboardingWizard renders and step navigation.
+
+Deployment
+
+Dockerfile for frontend (Next.js build static or server).
+
+deploy.sh with gcloud run deploy example commands.
+
+README.md steps to build/run locally and deploy.
+
+DATA MODELS (simple spec)
+
+User: { id, name, email, avatarUrl, role, experienceYears, onboarded, preferences, createdAt }
+
+Skill: { id, userId, name, level: "Beginner|Intermediate|Advanced", importanceScore, tags[] }
+
+LearningPath: { id, userId, goals[], tasks[{ title, dueDate, completed }] }
+
+AgentLog: { id, userId?, agentType, message, metadata, timestamp }
+
+Resume: { id, userId, fileUrl, parsedAt }
+
+API EXAMPLES (include these exact examples in README)
+
+POST /api/auth/register body:
+
+{ "name": "Ada", "email": "ada@example.com", "password": "Password123!" }
+
+
+POST /api/skills/analyze body:
+
+{ "text": "Experienced Node.js dev with React and Cloud experience", "source":"manual" }
+
+
+Response:
+
+{
+  "skills":[{"name":"Node.js","confidence":0.98,"category":"backend"},{"name":"React","confidence":0.92,"category":"frontend"}],
+  "clusters":[{"category":"Web","count":2}],
+  "timestamp":"2025-10-27T12:00:00Z"
+}
+
+DEV OPS & CI
+
+Create .github/workflows/ci.yml to run lint, tests, and build for both frontend & backend.
+
+Add Dockerfile and sample cloudrun-deploy.yml or deploy.sh.
+
+Provide README with commands:
+
+npm install in both folders
+
+npm run dev (frontend), npm run start (backend)
+
+docker build -t skillsync-backend ./backend && docker run -p 8080:8080 skillsync-backend
+
+gcloud run deploy skillsync-backend --image gcr.io/$PROJECT/skillsync-backend --region=europe-west1
+
+FINAL NOTES / TODOs (in-code)
+
+Mark TODO comments for:
+
+AI integrations: Gemini, Gemma, Imagen, Veo endpoints
+
+Replace local uploads with Cloud Storage
+
+Connect analytics to BigQuery
+
+Replace SQLite with managed Postgres in production (via DATABASE_URL)
+
+Production-grade secrets management (Secret Manager)
+
+✅ .env.example (include this file exactly)
+# Server
+PORT=8080
+NODE_ENV=development
+
+# Database
+DATABASE_URL=postgresql://user:pass@host:5432/skillsync
+
+# JWT
+JWT_SECRET=replace_me
+JWT_REFRESH_SECRET=replace_me_refresh
+
+# Google OAuth
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
+
+# File storage
+STORAGE_PROVIDER=local
+FILE_UPLOAD_PATH=./uploads
+
+# Optional
+FRONTEND_URL=http://localhost:3000
